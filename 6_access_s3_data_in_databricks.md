@@ -261,3 +261,5 @@ Databricks
 ```
 
 ---
+
+![s3_data](images/s3_data.png)

@@ -89,7 +89,7 @@ Unity Catalog also contains objects used for **data sharing, external storage, a
 * **Providers**
 
 
-![object_model](object_model_uc.png)
+![object_model](images/object_model_uc.png)
 
 
 These objects help Unity Catalog securely connect to external systems and manage access to data across different environments.
