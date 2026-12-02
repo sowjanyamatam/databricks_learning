@@ -172,3 +172,100 @@ Some important settings include:
 - **Retries:** Configure how many times a failed task should be retried.
 - **Notifications:** Configure notifications for task events.
 - **Metric thresholds:** Define thresholds to monitor task performance and health.
+
+# Lakeflow Jobs – Scheduling and Triggers
+
+## 1. Pipeline Setup
+
+- Added the Gold notebooks to the Lakeflow Job.
+- Current data flow:
+
+  `Landing (Volume) → Bronze → Silver → Gold`
+
+- Created all the required tasks and configured task dependencies so that each layer runs in the correct order.
+
+## 2. Scheduling a Lakeflow Job
+
+A Lakeflow Job can be scheduled in different ways:
+
+- **Simple:** Predefined schedules such as daily, weekly or monthly.
+- **Advanced:** Cron-based scheduling, where we can define the exact execution time and frequency.
+- **SQL-based:** Schedule using a SQL-based schedule.
+
+When a job is launched through a schedule, the **Launch** column in the Runs page shows `by Scheduler` or if we run it manually it shows `Manually`.
+
+## 3. Different Job Triggers
+
+Apart from scheduling, a Lakeflow Job can also be triggered by different events:
+
+- **Scheduled:** Runs at a predefined time or frequency.
+- **File Arrival:** Runs when new files arrive in a monitored location.
+- **Table Update:** Runs when a monitored table is updated.
+- **Continuous / other job triggers:** Jobs can also be configured to run continuously or based on the completion of another job, depending on the supported trigger configuration.
+
+The Launch column in the Runs page identifies the trigger responsible for starting the run, for example:
+- `By Scheduler`
+- `By File Arrival`
+- `By Table Update`
+- `Manually`
+
+## 4. File Arrival Trigger
+
+Sometimes, a batch ingestion process depends on multiple files arriving in the Landing layer.
+
+Instead of triggering the pipeline whenever each individual file arrives, we can use a separate **events folder** inside the Landing volume.
+
+My setup:
+
+- Created an `events` folder inside the Landing volume.
+- Uploaded a blank `.txt` file to this folder as a test.
+- Configured a File Arrival trigger on this folder.
+
+### How this works in practice
+
+1. Multiple source files arrive in the Landing folder.
+2. Once all files have arrived and the batch ingestion is complete, a final flag file is uploaded into the `events` folder.
+3. The File Arrival trigger detects the new flag file.
+4. The Lakeflow Job starts processing the batch.
+
+**Industry practice:** Instead of a simple blank text file, production systems commonly use a marker/flag file containing information such as batch ID, date, timestamp or other batch metadata.
+
+### AWS File Events Configuration
+
+For File Arrival triggers, Databricks can use AWS S3 File Events instead of repeatedly scanning the S3 folder.
+
+The event flow:
+
+`S3 → SNS → SQS → Databricks File Events → Lakeflow Job`
+
+- S3 detects the new file.
+- SNS publishes the notification.
+- SQS holds the notification message.
+- Databricks consumes the event and evaluates the File Arrival trigger.
+
+For this to work, the IAM role associated with the Databricks storage credential needs additional permissions to configure and manage the required AWS notification resources.
+
+After updating the IAM policy, test the external location connection in Databricks and verify that File Events Read is successful.
+
+**Note:** Files uploaded directly into the underlying S3 location should also be visible through the external volume, provided they are uploaded under the volume's mapped storage path. No separate file synchronization is required.
+
+## 5. Table Update Trigger
+
+A Lakeflow Job can also be triggered whenever a monitored Delta table is updated.
+
+My setup:
+
+- Created a separate schema called `control_table_update`.
+- Created a Delta table called `batch_load_events`.
+- Inserted a record into the table to test the Table Update trigger.
+- Configured the Lakeflow Job to monitor this table.
+
+Whenever a qualifying update occurs on the monitored table, the trigger can initiate the pipeline.
+
+## 6. Trigger Evaluation Frequency
+
+For File Arrival and Table Update triggers, Databricks evaluates the trigger conditions periodically.
+
+In my current setup, the evaluation interval is approximately every 1 minute.
+
+This means the pipeline may not start immediately when a file arrives or a table changes. It starts after the trigger detects a qualifying event during evaluation.
