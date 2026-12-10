@@ -1,4 +1,4 @@
-# Databricks
+# DATABRICKS
 
 Databricks is a widely used **Spark-based platform** for building and managing data engineering and analytics solutions.
 
